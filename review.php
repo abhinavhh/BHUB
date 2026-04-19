@@ -44,19 +44,30 @@ session_start();
 <?php
 if(isset($_POST['addreview']))
 {
-	$review=$_POST['review'];
-	$date=date('Y-m-d');
-	$ins="insert into reviews(user_id,book_id,review,date)values('$_SESSION[uid]','$_REQUEST[id]','$review','$date')";
-	$rev=mysqli_query($con,$ins);
-	if($rev)
-	{
-		 echo '<script>alert("Review added successfully!");
-      window.location="view_payments.php";
-      </script>';
+    if (!isset($_SESSION['uid'])) {
+        echo '<script>alert("Please login first!"); window.location="login.php";</script>';
+        exit();
+    }
+	$review = $_POST['review'];
+	$date = date('Y-m-d');
+    $book_id = $_REQUEST['id'];
+    $user_id = $_SESSION['uid'];
 
-	}
+    try {
+        $stmt = $con->prepare("INSERT INTO reviews (user_id, book_id, review, date) VALUES (?, ?, ?, ?)");
+        if($stmt->execute([$user_id, $book_id, $review, $date]))
+        {
+             echo '<script>alert("Review added successfully!");
+          window.location="view_payments.php";
+          </script>';
+        }
+    } catch (PDOException $e) {
+        echo "Error: " . $e->getMessage();
+    }
 }	
 ?>
+
+
 	
 	
     

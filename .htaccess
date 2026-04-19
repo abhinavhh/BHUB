@@ -1,0 +1,13 @@
+<Files "config.php">
+Order Allow,Deny
+Deny from all
+</Files>
+
+# Disable directory browsing
+Options -Indexes
+
+# Prevent access to .sql files
+<Files "*.sql">
+Order Allow,Deny
+Deny from all
+</Files>

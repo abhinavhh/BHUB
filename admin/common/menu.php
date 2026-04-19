@@ -1,5 +1,12 @@
 <?php
 session_start();
+
+// Basic session validation for admin/author portals
+if (!isset($_SESSION['user']) || ($_SESSION['user'] !== 'admin' && $_SESSION['user'] !== 'author')) {
+    header("Location: ../../login.php");
+    exit();
+}
+
 $title="";
 ?><!doctype html>
 <html lang="en">

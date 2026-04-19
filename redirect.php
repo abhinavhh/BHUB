@@ -12,62 +12,57 @@ $mypassword=$_POST['password'];
 
 if(isset($_POST['login']))
 {
+    $type = $_POST['type'];
+    
+    // Determine target table and redirect location based on user type
+    $table = "";
+    $redirect = "";
+    
+    if ($type === 'user') {
+        $table = "user";
+        $redirect = "index1.php";
+    } elseif ($type === 'author') {
+        $table = "author";
+        $redirect = "admin/dashboard/dashboard.php";
+    } elseif ($type === 'admin') {
+        $table = "admin"; 
+        $redirect = "admin/dashboard/dashboard.php";
+    }
 
-if($myusername=="admin@gmail.com" and $mypassword=="admin")
-{
-		$_SESSION['user']="admin";
-		header("location:admin/dashboard/dashboard.php");
-}
-else{
-	if($_POST['type']=='user')
-	{
-		$sel="SELECT * FROM user WHERE email='$myusername' and password='$mypassword'";
-		echo $sel;
-		$result = mysqli_query($con,$sel) or die(mysql_error());
-		$rows = mysqli_num_rows($result);
-		$row=mysqli_fetch_array($result);
-		
-		if($rows>0)
-		{	
-			$_SESSION['user']='user';
-			$_SESSION['uid']=$row['id'];
-			$_SESSION['name']=$row['name'];
-			header("location:index1.php");
-			
-		}
-		else{
-			header("location:login.php?st=fail");
-		}
-	}
-	elseif($_POST['type']=='author')
-	{
-		$sel="SELECT * FROM author WHERE email='$myusername' and password='$mypassword'";
-		echo $sel;
-		$result = mysqli_query($con,$sel) or die(mysql_error());
-		$rows = mysqli_num_rows($result);
-		$row=mysqli_fetch_array($result);
-		
-		if($rows>0)
-		{	
-			$_SESSION['user']='author';
-			$_SESSION['uid']=$row['id'];
-			$_SESSION['email']=$row['email'];
-			$_SESSION['name']=$row['email'];
-			header("location:admin/dashboard/dashboard.php");
-			
-		}
-		else{
-			
-			header("location:login.php?st=fail");
-		}
-	}
-	else
-	{
-			
-			header("location:login.php?st=fail");
-	}
-}
-
+    if ($table !== "") {
+        try {
+            // Use double quotes for table names in PostgreSQL
+            $stmt = $con->prepare("SELECT * FROM \"$table\" WHERE email = ?");
+            $stmt->execute([$myusername]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            if ($row) {
+                // Verify password using password_verify
+                if (password_verify($mypassword, $row['password'])) {
+                    $_SESSION['user'] = $type;
+                    $_SESSION['uid'] = $row['id'];
+                    $_SESSION['name'] = $row['name'] ?? $row['email'];
+                    if ($type === 'author') {
+                        $_SESSION['email'] = $row['email'];
+                    }
+                    header("location:$redirect");
+                    exit();
+                } else {
+                    header("location:login.php?st=fail");
+                    exit();
+                }
+            } else {
+                header("location:login.php?st=fail");
+                exit();
+            }
+        } catch (PDOException $e) {
+            header("location:login.php?st=fail"); // Or show error in debug mode
+            exit();
+        }
+    } else {
+        header("location:login.php?st=fail");
+        exit();
+    }
 }
 
 ?>

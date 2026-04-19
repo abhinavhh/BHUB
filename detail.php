@@ -1,17 +1,30 @@
 <?php
 include('header.php');
 include('connection.php');
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-$sel="select * from books where id='$_REQUEST[id]'";
-$res=mysqli_query($con,$sel);
-$row= mysqli_fetch_array($res);
+$id = $_REQUEST['id'];
+try {
+    $stmt = $con->prepare("SELECT * FROM books WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-$sel1=mysqli_query($con,"select * from author where id='$row[author]'");
-$cc=mysqli_fetch_array($sel1);
+    if (!$row) {
+        echo "Book not found.";
+        exit();
+    }
 
-
+    $author_stmt = $con->prepare("SELECT * FROM author WHERE id = ?");
+    $author_stmt->execute([$row['author']]);
+    $cc = $author_stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    die("Error fetching book details: " . $e->getMessage());
+}
 ?>
+
+
 
 
 <?php
@@ -29,58 +42,43 @@ $cc=mysqli_fetch_array($sel1);
 				}
 				else
 				{
-					$query6="SELECT * FROM sales_master WHERE c_id='$_SESSION[uid]' and status='cart' ";
+					try {
+						$stmt6 = $con->prepare("SELECT * FROM sales_master WHERE c_id=? and status='cart'");
+						$stmt6->execute([$_SESSION['uid']]);
+						$row6 = $stmt6->fetch(PDO::FETCH_ASSOC);
+						$count = $stmt6->rowCount();
 
-					//echo $query6;
-					$result6=mysqli_query($con,$query6);
-
-
-					$row6 = mysqli_fetch_array( $result6);
-					$count=mysqli_num_rows($result6);
-						
-						//echo $query6;
-						//echo"count".$count;
-
-					if($count==1)
-
-					{
-						$query7="INSERT INTO sales_child(item_id,om_id,order_qty,price,user_id) VALUES('$_REQUEST[id]','$row6[id]','$_POST[quantity]','$row[price]','$_SESSION[uid]')";
-					 //echo $query7;
-					 mysqli_query($con,$query7);
-					 
-
-					 mysqli_query($con,"UPDATE books SET quantity=quantity-$_POST[quantity] WHERE id='$_REQUEST[id]'");
-					 
-						header("location:cart.php");
+						if($count == 1)
+						{
+							$stmt7 = $con->prepare("INSERT INTO sales_child(item_id,om_id,order_qty,price,user_id) VALUES(?, ?, ?, ?, ?)");
+							$stmt7->execute([$_REQUEST['id'], $row6['id'], $_POST['quantity'], $row['price'], $_SESSION['uid']]);
+							
+							$stmt_upd = $con->prepare("UPDATE books SET quantity=quantity-? WHERE id=?");
+							$stmt_upd->execute([$_POST['quantity'], $_REQUEST['id']]);
+							
+							header("location:cart.php");
+							exit();
+						}
+						else
+						{
+							$ddate = date('Y-m-d');
+							$stmt8 = $con->prepare("INSERT INTO sales_master(c_id,date,status) VALUES(?, ?, 'cart')");
+							if($stmt8->execute([$_SESSION['uid'], $ddate]))
+							{
+								$oid = $con->lastInsertId();
+								$stmt9 = $con->prepare("INSERT INTO sales_child(item_id,om_id,order_qty,price,user_id) VALUES(?, ?, ?, ?, ?)");
+								$stmt9->execute([$_REQUEST['id'], $oid, $_POST['quantity'], $row['price'], $_SESSION['uid']]);
+								
+								$stmt_upd2 = $con->prepare("UPDATE books SET quantity=quantity-? WHERE id=?");
+								$stmt_upd2->execute([$_POST['quantity'], $_REQUEST['id']]);
+								
+								echo "<script>window.location.replace(\"cart.php\");</script>";
+								exit();
+							}
+						}
+					} catch (PDOException $e) {
+						echo "Error: " . $e->getMessage();
 					}
-					else
-					{
-
-					$ddate=date('Y-m-d');
-						
-					$query8="INSERT INTO sales_master(c_id,date,status) VALUES('$_SESSION[uid]','$ddate','cart')";
-					//echo $query8;
-
-					if($result8=mysqli_query($con,$query8))
-					{
-						$oid=mysqli_insert_id($con);
-						$query9="INSERT INTO sales_child(item_id,om_id,order_qty,price,user_id) 
-					VALUES('$_REQUEST[id]','$oid','$_POST[quantity]','$row[price]','$_SESSION[uid]')";
-					 $result9=mysqli_query($con,$query9);
-					 
-					 mysqli_query($con,"UPDATE books SET quantity=quantity-$_POST[quantity] WHERE id='$_REQUEST[id]'");
-						
-						echo "<script>
-						window.location.replace(\"cart.php\");</script>";
-					}
-					else
-					{
-						echo "Error : ".mysqli_error($con);
-					}
-
-					}
-
-
 				}
 
 
@@ -109,12 +107,13 @@ $cc=mysqli_fetch_array($sel1);
                 </div>
                 <div class="col-xl-7 col-lg-7 col-md-6">
                     <div class="single-product-details">
-                        <h2><?php echo $row['title'];?></h2>
-                        <h4>Author:  <?php echo $cc['name'];?></h4>
-                        <h4>Price: ₹ <?php echo $row['price'];?></h4>
-						<h4>Available Quantity: <?php echo $row['quantity'];?></h4>
+                        <h2><?php echo htmlspecialchars($row['title']);?></h2>
+                        <h4>Author:  <?php echo htmlspecialchars($cc['name']);?></h4>
+                        <h4>Price: ₹ <?php echo htmlspecialchars($row['price']);?></h4>
+						<h4>Available Quantity: <?php echo htmlspecialchars($row['quantity']);?></h4>
 						<h4>Short Description:</h4>
-						<p><?php echo $row['description'];?></p>
+						<p><?php echo htmlspecialchars($row['description']);?></p>
+
 						<?php
 
 						if ($row['category'] == 'paid') {
@@ -122,11 +121,10 @@ $cc=mysqli_fetch_array($sel1);
 							$book_id = $row['id'];
 							$user_id = $_SESSION['uid']; 
 
-							$query = "SELECT * FROM payment WHERE user_id = $user_id AND book_id = $book_id";
-							//echo $query;
-							$result = mysqli_query($con, $query);
+							$stmt_pay = $con->prepare("SELECT * FROM payment WHERE user_id = ? AND book_id = ?");
+							$stmt_pay->execute([$user_id, $book_id]);
 
-							if (mysqli_num_rows($result) > 0) {
+							if ($stmt_pay->rowCount() > 0) {
 							?>
 							<a href="view_pdf.php?id=<?php echo $row['id'];?>" target="_blank" class="btn btn-success">Read Book</a>
 							<?php
@@ -152,27 +150,31 @@ $cc=mysqli_fetch_array($sel1);
 				<div class="mb-5" style="    margin-top: 50px;">
                     <h3 class="mb-4 section-title">User Reviews</h3>
                     <?php
-					$select="select * from reviews where book_id='$_REQUEST[id]'";
-					$abc=mysqli_query($con,$select);
-					while($rew=mysqli_fetch_array($abc))
-					{
-						$a="select * from user where id='$rew[user_id]'";
-						$aa=mysqli_query($con,$a);
-						$aaa=mysqli_fetch_array($aa);
+					try {
+						$stmt_rev = $con->prepare("SELECT * FROM reviews WHERE book_id = ?");
+						$stmt_rev->execute([$id]);
+						while($rew = $stmt_rev->fetch(PDO::FETCH_ASSOC))
+						{
+							$stmt_u = $con->prepare("SELECT * FROM \"user\" WHERE id = ?");
+							$stmt_u->execute([$rew['user_id']]);
+							$aaa = $stmt_u->fetch(PDO::FETCH_ASSOC);
+						?>
 						
-					
-					?>
-					
-					<div class="media mb-4">
-                        <div class="media-body">
-                            <h6><?php echo $aaa['name']; ?><small> | <i><?php echo $rew['date']; ?></i></small></h6>
-                            <p><?php echo $rew['review']; ?></p>
-                            
-                        </div>
-                    </div>
-					<?php
+						<div class="media mb-4">
+							<div class="media-body">
+								<h6><?php echo htmlspecialchars($aaa['name'] ?? 'Guest'); ?><small> | <i><?php echo htmlspecialchars($rew['date']); ?></i></small></h6>
+								<p><?php echo htmlspecialchars($rew['review']); ?></p>
+								
+							</div>
+						</div>
+						<?php
+						}
+					} catch (PDOException $e) {
+						echo "Error fetching reviews: " . $e->getMessage();
 					}
 					?>
+
+
 					
                 </div>
 				

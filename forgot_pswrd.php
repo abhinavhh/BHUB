@@ -52,21 +52,29 @@ include('header.php');
     <!-- Contact End -->
 	<?php
 	  include("connection.php");
-	  include('connection.php');
 		if(isset($_POST['submit']))
 		{
-			
 			$email=$_POST['email'];
-			$sel="select * from user where email='$_POST[email]'";
-			$result = mysqli_query($con,$sel) or die(mysql_error());
-			$row=mysqli_fetch_array($result);
-			
-			$subject="Welcome To BookQuest";
-			$title="Your Password";
-			$msg="Greetings from BookQuest. \n Your Email id is: $row[email] \n Your password is: $row[password]";
-			include('mail.php');
+            try {
+                // Use double quotes for "user" table in PostgreSQL
+                $stmt = $con->prepare("SELECT * FROM \"user\" WHERE email = ?");
+                $stmt->execute([$email]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                if($row) {
+                    $subject="Welcome To BookQuest";
+                    $title="Your Password";
+                    $msg="Greetings from BookQuest. \n Your Email id is: " . $row['email'] . " \n Your password hash (reset required) is: " . $row['password'];
+                    include('mail.php');
+                } else {
+                    echo "<script>alert('Email not found!');</script>";
+                }
+            } catch (PDOException $e) {
+                echo "Error: " . $e->getMessage();
+            }
 		}
 	  ?>
+
 
 <?php
 include('footer.php');

@@ -81,30 +81,35 @@ $amount=$_REQUEST['amt'];
 									$num=$_POST['num'];
 									$mm=$_POST['mm'];
 									$cvv=$_POST['cvv'];
-									$delivery=$_POST['delivery'];
 									
 									date_default_timezone_set('Asia/Kolkata');
-									$currentTime = date( 'Y-m-d h:i:s');
+									$currentTime = date( 'Y-m-d'); // PostgreSQL 'date' type usually expects Y-m-d
 									
-									//echo $sid;
-									
-									$ins="INSERT INTO `payment`(`user_id`, `book_id`, `amount`, `card_type`, `card_name`, `card_no`, `payment_date`, `payment_status`,book_status) 
-									values('$_SESSION[uid]','$_REQUEST[id]','$_POST[ammt]','$card','$holder','$num','$currentTime','completed','purchased')";
-									echo $ins;
-									
-									if(mysqli_query($con,$ins))
-									{
-										//mysqli_query($con,"UPDATE `sales_child` SET `delivery_status`='$delivery' WHERE `om_id`='$_REQUEST[oid]'");
-										
-										//$query= "UPDATE sales_master SET status='Completed' WHERE c_id='$_SESSION[uid]' and status='cart'";
-										mysqli_query($con,$query);
-										echo '<script>alert("Payment Successful & boook purchased!")
-											window.location="books.php"
-										  </script>'; 
-									}
-									
+                                    try {
+                                        $stmt = $con->prepare("INSERT INTO payment (user_id, book_id, amount, card_type, card_name, card_no, payment_date, payment_status, book_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', 'purchased')");
+                                        
+                                        $values = [
+                                            $_SESSION['uid'],
+                                            $_REQUEST['id'],
+                                            $_POST['ammt'],
+                                            $card,
+                                            $holder,
+                                            $num,
+                                            $currentTime
+                                        ];
+
+                                        if($stmt->execute($values))
+                                        {
+                                            echo '<script>alert("Payment Successful & book purchased!");
+                                                window.location="books.php";
+                                              </script>'; 
+                                        }
+                                    } catch (PDOException $e) {
+                                        echo "Error: " . $e->getMessage();
+                                    }
 								}
 						   ?>
+
 						</div>
 				
             </div>

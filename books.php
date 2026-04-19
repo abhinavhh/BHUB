@@ -25,41 +25,38 @@ include("connection.php");
 			<br><br>
             <div class="row pb-3">
                 <?php
+				$stmt = null;
 				if(isset($_POST['search']))
 				{
-					$product=$_POST['product'];
-					$sel="select * from books where title like '%$product%'";
-					//echo $sel;
+					$product = $_POST['product'];
+					$stmt = $con->prepare("SELECT * FROM books WHERE title LIKE ?");
+					$stmt->execute(["%$product%"]);
 				}
 				else
 				{
-				$sel="select * from books ";
-				
+				    $stmt = $con->prepare("SELECT * FROM books");
+                    $stmt->execute();
 				}
-				$res=mysqli_query($con,$sel);
-				while ($row=mysqli_fetch_array($res)) 
+                
+				while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) 
 				 {
-
 				?>
 				<div class="col-md-3 mb-4">
                     <div class="card border-0 mb-2">
-                        <img class="card-img-top" style="width:253px; height:233px;" src="admin/books/uploads/<?php echo $row['photo']; ?>" alt="">
+                        <img class="card-img-top" style="width:253px; height:233px;" src="admin/books/uploads/<?php echo htmlspecialchars($row['photo']); ?>" alt="">
                         <div class="card-body bg-white p-4">
                             <div class="d-flex align-items-center mb-3">
-								<a class="btn btn-primary" href="detail.php?id=<?php echo $row['id']?>"><i class="fa fa-eye"></i></a> &nbsp;
+								<a class="btn btn-primary" href="detail.php?id=<?php echo htmlspecialchars($row['id'])?>"><i class="fa fa-eye"></i></a> &nbsp;
 								
 								<?php
-
 								if ($row['category'] == 'paid') {
-									
 									$book_id = $row['id'];
 									$user_id = $_SESSION['uid']; 
 
-									$query = "SELECT * FROM payment WHERE user_id = $user_id AND book_id = $book_id";
-									//echo $query;
-									$result = mysqli_query($con, $query);
+                                    $stmt_pay = $con->prepare("SELECT * FROM payment WHERE user_id = ? AND book_id = ?");
+                                    $stmt_pay->execute([$user_id, $book_id]);
 
-									if (mysqli_num_rows($result) > 0) {
+									if ($stmt_pay->rowCount() > 0) {
 									?>
 									<a class="btn btn-success" href=""><i class="fa fa-unlock-alt" aria-hidden="true"></i></a>
 									<?php
@@ -74,18 +71,14 @@ include("connection.php");
 									<?php
 								}
 								?>
-								
-								
-								
-								
-                                
                             </div>
-							<h6 class="m-0 ml-3 text-truncate"><?php echo $row['title']; ?></h6>
-                            <p><b>Category :</b>  <?php echo $row['category']; ?></p>
+							<h6 class="m-0 ml-3 text-truncate"><?php echo htmlspecialchars($row['title']); ?></h6>
+                            <p><b>Category :</b>  <?php echo htmlspecialchars($row['category']); ?></p>
                         </div>
                     </div>
                 </div>
 				<?php } ?>
+
             </div>
         </div>
     </div>

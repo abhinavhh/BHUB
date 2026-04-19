@@ -1,6 +1,7 @@
 <?php
-$DB_Server = "sql.102.infinityfree.com";		//your MySQL Server 
-$DB_Username = "if0_38761672";				 //your MySQL User Name 
-$DB_Password = "Sz35FDm5dzf";				//your MySQL Password 
-$DB_DBName = "if0_38761672_bhub";				//your MySQL Database Name
+require_once(__DIR__ . '/../../config.php');
+$DB_Server = DB_HOST;
+$DB_Username = DB_USER;
+$DB_Password = DB_PASS;
+$DB_DBName = DB_NAME;
 ?>

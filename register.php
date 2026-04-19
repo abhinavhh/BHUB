@@ -79,7 +79,8 @@ include('header.php');
     </div>
     <!-- Contact End -->
 	<?php
-	  include("connection.php");
+	  require_once("connection.php");
+
 	  if(isset($_POST['submit']))
 	  {
 		  $name=$_POST['name'];
@@ -90,19 +91,25 @@ include('header.php');
 		  $phone=$_POST['phone'];
 		  $password=$_POST['password'];
 		  
-		  $ins="INSERT INTO `user`(`name`, `gender`, `address`, `pincode`, `email`, `contact_no`, `password`) 
-		  values('$name','$gender','$address','$pin','$email','$phone','$password')";
-		  echo $ins;
-		  $res=mysqli_query($con,$ins);
-		  if($res)
-		  {
-		  echo '<script>alert("Succesfully Registered!")
-			  window.location="login.php";
-			  </script>';
-		  }
+		  // Use password hashing
+		  $hashed_password = password_hash($password, PASSWORD_DEFAULT);
 		  
+		  try {
+			  // In PostgreSQL, "user" is a reserved keyword, using double quotes
+			  $stmt = $con->prepare("INSERT INTO \"user\" (name, gender, address, pincode, email, contact_no, password) VALUES (?, ?, ?, ?, ?, ?, ?)");
+			  
+			  if($stmt->execute([$name, $gender, $address, $pin, $email, $phone, $hashed_password]))
+			  {
+				  echo '<script>alert("Succesfully Registered!");
+					  window.location="login.php";
+					  </script>';
+			  }
+		  } catch (PDOException $e) {
+			  echo "Error: " . $e->getMessage();
+		  }
 	  }
 	  ?>
+
 
 <?php
 include('footer.php');
